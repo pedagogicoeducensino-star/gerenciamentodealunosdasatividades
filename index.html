@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão de Alunos, Notas e Liberações</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    :root {
+      --primaria: #F97316;
+      --primaria-hover: #EA580C;
+      --secundaria: #F59E0B;
+      --marrom-suave: #78350F;
+      --marrom-claro: #D97706;
+      --cinza-fundo: #F8FAFC;
+      --cinza-card: #FFFFFF;
+      --cinza-texto: #334155;
+      --cinza-borda: #E2E8F0;
+      --sucesso: #10B981;
+      --erro: #EF4444;
+      --fonte-padrao: 15px;
+    }
+
+    body { background-color: var(--cinza-fundo); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--cinza-texto); font-size: var(--fonte-padrao); line-height: 1.6; }
+
+    .fs-1, .fs-2, .fs-3, .fs-4, .fs-5, .fs-6 { font-size: var(--fonte-padrao) !important; }
+    span, label, input, select, button, li, div, textarea, p { font-size: var(--fonte-padrao); }
+
+    h1.titulo-topo { font-size: 23px !important; font-weight: 800; color: var(--marrom-suave); letter-spacing: -0.5px; }
+    h2 { font-size: 20px !important; font-weight: 700; }
+    h3, h4, h5 { font-size: 16px !important; font-weight: 700; margin-bottom: 12px; color: #475569; }
+
+    .card-3d { background: var(--cinza-card); border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.03); border: 1px solid var(--cinza-borda); border-top: 5px solid var(--primaria); margin-bottom: 22px; }
+
+    .btn { font-weight: 600; padding: 9px 18px; border-radius: 8px; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+    .btn-sm { padding: 6px 12px; font-size: 13.5px !important; }
+    .btn-ouro { background: linear-gradient(135deg, var(--secundaria), #FBBF24); color: var(--marrom-suave); border: none; box-shadow: 0 4px 10px rgba(245, 158, 11, 0.2); }
+    .btn-ouro:hover { transform: translateY(-1px); color: var(--marrom-suave); }
+    .btn-primario { background-color: var(--primaria); color: white; border: none; box-shadow: 0 4px 10px rgba(249, 115, 22, 0.2); }
+    .btn-primario:hover { background-color: var(--primaria-hover); color: white; transform: translateY(-1px); }
+
+    .escondido { display: none !important; }
+    .form-control, .form-select { border-color: var(--cinza-borda); border-radius: 8px; padding: 9px 14px; transition: all 0.2s; }
+    .form-control:focus, .form-select:focus { border-color: var(--primaria); box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12); }
+
+    .detalhe-resp-box { white-space: pre-wrap !important; }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN -->
+  <div id="telaLogin" class="card-3d mx-auto shadow-sm" style="max-width: 410px; margin-top: 15vh; border-top-color: var(--sucesso);">
+    <div class="text-center mb-4">
+      <div class="mb-3"><i class="fas fa-users-gear" style="font-size: 50px; color: var(--sucesso);"></i></div>
+      <h1 class="titulo-topo mb-1">Portal de Gestão de Alunos</h1>
+      <p class="text-muted small">Cadastro, Notas, Liberações e Frequência</p>
+    </div>
+    <div class="mb-4">
+      <label class="form-label fw-bold text-secondary">Digite sua Senha:</label>
+      <div class="input-group">
+        <span class="input-group-text bg-light border-end-0"><i class="fas fa-key text-muted"></i></span>
+        <input type="password" id="inputSenha" class="form-control border-start-0" placeholder="••••" style="letter-spacing: 3px;" onkeypress="if(event.key === 'Enter') fazerLogin()">
+      </div>
+    </div>
+    <button class="btn btn-primario w-100 py-2 fs-5" onclick="fazerLogin()">Acessar Gestão <i class="fas fa-arrow-right"></i></button>
+  </div>
+
+  <!-- TELA PRINCIPAL: GESTÃO DE ALUNOS -->
+  <div id="telaGestaoAlunos" class="container py-4 escondido" style="max-width: 1220px;">
+    <!-- Barra Superior -->
+    <div class="d-flex justify-content-between align-items-center mb-4 card-3d py-3 shadow-sm flex-wrap gap-3" style="border-top-color: var(--marrom-claro);">
+      <div class="d-flex align-items-center gap-3">
+        <div class="bg-light p-3 rounded-circle text-center" style="width: 50px; height: 50px; line-height: 20px;"><i class="fas fa-users-gear text-success"></i></div>
+        <div>
+          <h1 class="titulo-topo mb-0" style="font-size: 20px !important;">Gestão de Alunos, Notas e Liberações</h1>
+          <span class="text-muted" style="font-size: 14px;">Operador(a): <strong id="nomeColaboradorDisplay" style="color: var(--marrom-suave);"></strong></span>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-primary shadow-sm" onclick="carregarAlunos(true)" title="Recarregar base direto da planilha">
+          <i class="fas fa-sync-alt"></i> Atualizar Base
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="sair()"><i class="fas fa-sign-out-alt"></i> Sair</button>
+      </div>
+    </div>
+
+    <!-- Card Entradas no Sistema -->
+    <div class="card-3d mb-4 shadow-sm" style="border-top-color: var(--sucesso); background-color: #FFFFFF;">
+      <h5 class="mb-3 text-dark"><i class="fas fa-user-plus text-success"></i> Entradas no Sistema</h5>
+      <div class="row g-3 align-items-end">
+        <div class="col-lg-7 border-end pe-lg-4">
+          <label class="fw-bold text-muted small mb-2">Cadastro Individual:</label>
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <input type="text" id="novoNomeAluno" class="form-control" placeholder="Nome Completo" onkeypress="if(event.key === 'Enter') cadastrarAluno()">
+            </div>
+            <div class="col-sm-3">
+              <input type="text" id="novaMatriculaAluno" class="form-control" placeholder="Matrícula" onkeypress="if(event.key === 'Enter') cadastrarAluno()">
+            </div>
+            <div class="col-sm-3">
+              <button class="btn btn-success w-100" onclick="cadastrarAluno()"><i class="fas fa-save"></i> Salvar</button>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5 ps-lg-4">
+          <label class="fw-bold text-muted small mb-2">Muitos alunos para cadastrar?</label>
+          <button class="btn btn-ouro w-100" onclick="abrirModalImportarLote()"><i class="fas fa-file-excel"></i> Importar via Excel / CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card Base de Alunos (Otimizado sem travamento) -->
+    <div class="card-3d shadow-sm" style="border-top-color: var(--primaria);">
+      <div class="d-flex justify-content-between align-items-center mb-3 gap-3 flex-wrap">
+        <div>
+          <h5 class="mb-0 text-dark"><i class="fas fa-users text-primary"></i> Base de Alunos e Boletins</h5>
+          <small class="text-muted" id="contadorAlunos">Carregando...</small>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-grow-1 justify-content-end flex-wrap" style="max-width: 720px;">
+          <div class="input-group" style="max-width: 400px;">
+            <span class="input-group-text bg-light border-end-0"><i class="fas fa-search text-muted"></i></span>
+            <input type="text" id="buscaAluno" class="form-control bg-light border-start-0" placeholder="Buscar por nome ou matrícula..." oninput="agendarFiltroAlunos()">
+            <button class="btn btn-outline-secondary border-start-0" type="button" onclick="limparBusca()" title="Limpar busca"><i class="fas fa-times"></i></button>
+          </div>
+          <button class="btn btn-outline-primary text-nowrap shadow-sm" onclick="recalcularTodasAsNotas()" title="Reavalia todas as atividades concluídas com o Motor Inteligente v2 sem apagar nenhuma resposta">
+            <i class="fas fa-calculator"></i> Recorrigir Todas
+          </button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle border rounded overflow-hidden mb-0">
+          <thead style="background-color: #F1F5F9;">
+            <tr>
+              <th class="text-secondary" style="width: 160px;">Matrícula</th>
+              <th class="text-secondary">Nome do Aluno</th>
+              <th class="text-secondary text-center" style="width: 170px;">Status no Portal</th>
+              <th class="text-center text-secondary" style="width: 210px;">Ações e Controle</th>
+            </tr>
+          </thead>
+          <tbody id="corpoTabelaAlunos">
+            <tr><td colspan="4" class="text-center text-muted py-5"><i class="fas fa-spinner fa-spin fs-3"></i><br>Carregando base de alunos...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Paginação Leve (Garante fluidez instantânea mesmo com milhares de alunos) -->
+      <div id="barraPaginacao" class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top flex-wrap gap-2 escondido">
+        <small class="text-muted" id="infoPaginacao"></small>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-light border" id="btnPagAnterior" onclick="mudarPagina(-1)"><i class="fas fa-chevron-left"></i> Anterior</button>
+          <button class="btn btn-sm btn-light border" id="btnPagProxima" onclick="mudarPagina(1)">Próxima <i class="fas fa-chevron-right"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELA FICHA DO ALUNO (RAIO-X COMPLETO) -->
+  <div id="telaFichaAluno" class="container py-4 escondido" style="max-width: 1220px;">
+    <div class="mb-3 d-flex justify-content-between align-items-center">
+      <button class="btn btn-sm bg-white border shadow-sm text-secondary" onclick="alternarTela('telaGestaoAlunos')"><i class="fas fa-arrow-left"></i> Voltar à Lista</button>
+    </div>
+
+    <!-- Cabeçalho da Ficha -->
+    <div class="card-3d mb-4 py-3" style="border-top-color: var(--primaria); background: linear-gradient(to right, #ffffff, #FFFBEB);">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+          <h2 class="mb-1 fw-bold text-dark" id="fichaNomeAluno">Nome do Aluno</h2>
+          <span class="text-muted fw-bold">Matrícula: <span id="fichaMatriculaAluno" class="text-primary"></span></span>
+        </div>
+        <div id="fichaStatusAluno"></div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Coluna Esquerda: Controle de Atividades -->
+      <div class="col-lg-5">
+        <div class="card-3d h-100" style="border-top-color: var(--erro); padding: 20px;">
+          <h5 class="text-dark mb-2"><i class="fas fa-lock text-danger"></i> Controle de Acesso (Trava)</h5>
+          <p class="small text-muted mb-3">Atividades bloqueadas, pendentes ou em andamento. Libere ou trave o acesso do aluno ao caderno.</p>
+          <div id="fichaAreaControle" class="d-flex flex-column gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Coluna Direita: Boletim Escolar -->
+      <div class="col-lg-7">
+        <div class="card-3d h-100" style="border-top-color: var(--sucesso); padding: 20px;">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="text-dark mb-0"><i class="fas fa-medal text-success"></i> Boletim das Atividades Concluídas</h5>
+            <button class="btn btn-sm btn-outline-primary" onclick="recorrigirBoletimDoAluno()" title="Recorrige todas as atividades concluídas deste aluno com o Motor v2">
+              <i class="fas fa-robot"></i> Recorrigir Boletim
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle border mb-0">
+              <thead class="bg-light">
+                <tr>
+                  <th class="text-secondary small">Atividade</th>
+                  <th class="text-center text-secondary small">Nota</th>
+                  <th class="text-center text-secondary small">Acertos</th>
+                  <th class="text-center text-secondary small">Data/Hora</th>
+                  <th class="text-center text-secondary small">Tent.</th>
+                  <th class="text-center text-secondary small">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="fichaAreaBoletim"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Histórico de Frequência -->
+    <div class="row g-4 mt-1">
+      <div class="col-12">
+        <div class="card-3d" style="border-top-color: #0EA5E9; padding: 20px;">
+          <h5 class="text-dark mb-3"><i class="fas fa-history text-info"></i> Frequência e Acessos Recentes (Últimos 50)</h5>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle border mb-0">
+              <thead class="bg-light">
+                <tr>
+                  <th class="text-secondary small" style="width: 220px;">Data e Hora do Acesso</th>
+                  <th class="text-secondary small">Ação Registrada</th>
+                </tr>
+              </thead>
+              <tbody id="fichaAreaAcessos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ATRIBUIR ATIVIDADE -->
+  <div class="modal fade" id="modalLiberarAtividade" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content border-0 shadow-lg" style="border-top: 5px solid var(--primaria);">
+        <div class="modal-header border-bottom-0">
+          <h5 class="modal-title fw-bold text-dark"><i class="fas fa-paper-plane text-primary"></i> Atribuir Atividade</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-secondary mb-3">Atribuindo para: <strong id="lblNomeAlunoAtribuir" class="text-dark"></strong></p>
+          <input type="hidden" id="hdnMatriculaAtribuir">
+
+          <div class="mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="fw-bold text-muted small">Filtrar e Selecionar Atividade:</label>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="carregarCadernosResumo(true)"><i class="fas fa-sync-alt"></i> Atualizar lista</button>
+            </div>
+            <input type="text" id="filtroModalCaderno" class="form-control form-control-sm mb-2 bg-light" placeholder="🔍 Filtrar atividade por nome..." oninput="renderizarSelectCadernos()">
+            <select id="selCadernoAtribuir" class="form-select"></select>
+          </div>
+
+          <div class="mb-3 mt-3">
+            <label class="fw-bold text-muted small mb-1">Prazo Limite de Entrega (Opcional):</label>
+            <input type="datetime-local" id="dataPrazoAtribuir" class="form-control">
+          </div>
+
+          <div class="form-check p-3 bg-light rounded border border-warning mt-3" style="background-color: #FFFBEB !important;">
+            <input class="form-check-input ms-1" type="checkbox" id="chkReaplicar">
+            <label class="form-check-label ms-2 fw-bold text-dark small" for="chkReaplicar">
+              Permitir Reaplicação (Zera a nota antiga)
+            </label>
+            <div class="small text-muted mt-1 ms-4">Se o aluno já fez e você quer dar uma nova chance, marque esta caixa. A prova será vinculada como Bloqueada até sua liberação.</div>
+          </div>
+        </div>
+        <div class="modal-footer border-top-0 bg-light">
+          <button type="button" class="btn bg-white border text-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-primario" onclick="salvarAtribuicaoAtividade()">Atribuir ao Aluno</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR ALUNOS EM LOTE -->
+  <div class="modal fade" id="modalImportarLote" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light border-0">
+          <h5 class="modal-title fw-bold text-dark"><i class="fas fa-file-excel text-success me-2"></i> Importação Rápida de Alunos</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4 text-center">
+          <p class="text-muted mb-4">Faça o upload de uma planilha (Excel ou CSV). O sistema lerá a <strong>Coluna A</strong> como Matrícula e a <strong>Coluna B</strong> como Nome.</p>
+          <div class="border rounded p-5 bg-light mx-auto" style="border: 2px dashed #CBD5E1 !important; max-width: 500px;">
+            <i class="fas fa-cloud-upload-alt mb-3" style="font-size: 50px; color: var(--primaria);"></i><br>
+            <input class="form-control form-control-lg d-inline-block shadow-sm" type="file" id="arquivoPlanilha" accept=".xlsx, .xls, .csv">
+          </div>
+          <div class="mt-4 text-secondary small text-start">
+            <i class="fas fa-info-circle me-1"></i> O sistema ignora linhas vazias e não duplica matrículas que já existem.
+          </div>
+        </div>
+        <div class="modal-footer border-0 bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-warning fw-bold text-dark" onclick="processarPlanilhaEImportar()" id="btnImportarLote">
+            <i class="fas fa-upload me-2"></i> Importar Planilha Agora
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INSPEÇÃO DE RESPOSTAS E CORREÇÃO -->
+  <div class="modal fade" id="modalDetalhesRespostas" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg" style="border-top: 5px solid #0EA5E9;">
+        <div class="modal-header bg-light">
+          <div>
+            <h5 class="modal-title fw-bold text-dark" id="tituloModalDetalhes">Respostas do Aluno</h5>
+            <small class="text-muted" id="subtituloModalDetalhes"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4" id="corpoModalDetalhes"></div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const URL_API_GOOGLE = "https://script.google.com/macros/s/AKfycbz-4f_FdWBkWOOvbavYotT2-uI2p5K-E5yFLNutpb9SOmdBXpUEAoQ8WoFO5X4a7i9W/exec";
+
+    const colaboradores = {
+      "08041994": "Davi Felício",
+      "031792": "Wesley Luiz",
+      "300820092795": "Daniel",
+      "06082007": "Lorena",
+      "30082008": "Maria Clara",
+      "223516": "Alysson"
+    };
+
+    let usuarioAtual = "";
+    let baseAlunos = [];
+    let listaFiltrada = [];
+    let paginaAtual = 1;
+    const ITENS_POR_PAGINA = 60;
+    let timerDebounceBusca = null;
+    let cacheCadernosResumo = null;
+    let matriculaFichaAtual = "";
+
+    function normalizarBusca(txt) {
+      return String(txt || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    }
+
+    function escapeHtml(txt) {
+      return String(txt || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function postApi(payload) {
+      return fetch(URL_API_GOOGLE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }).then(res => res.json());
+    }
+
+    window.onload = function() {
+      const coordSalvo = localStorage.getItem('gestaoLogado_LMS');
+      if (coordSalvo) {
+        usuarioAtual = coordSalvo;
+        iniciarSessaoGestao();
+      }
+    };
+
+    function fazerLogin() {
+      const senha = document.getElementById('inputSenha').value.trim();
+      if (colaboradores[senha]) {
+        usuarioAtual = colaboradores[senha];
+        localStorage.setItem('gestaoLogado_LMS', usuarioAtual);
+        iniciarSessaoGestao();
+      } else {
+        Swal.fire({ title: 'Acesso Negado', text: 'A chave de acesso é inválida.', icon: 'error', confirmButtonColor: '#F97316' });
+      }
+    }
+
+    function iniciarSessaoGestao() {
+      document.getElementById('nomeColaboradorDisplay').innerText = usuarioAtual;
+      alternarTela('telaGestaoAlunos');
+      carregarAlunos(false);
+      carregarCadernosResumo(false); // Pré-carrega em segundo plano (rota leve!)
+    }
+
+    function sair() {
+      usuarioAtual = "";
+      localStorage.removeItem('gestaoLogado_LMS');
+      document.getElementById('inputSenha').value = "";
+      alternarTela('telaLogin');
+    }
+
+    function alternarTela(idTela) {
+      document.querySelectorAll('.container, #telaLogin').forEach(el => el.classList.add('escondido'));
+      document.getElementById(idTela).classList.remove('escondido');
+    }
+
+    // =========================================================================
+    // LISTAGEM E BUSCA ULTRA-RÁPIDA (SEM TRAVAR O NAVEGADOR)
+    // =========================================================================
+    function prepararIndiceAlunos(alunos) {
+      return (alunos || []).map(a => ({
+        matricula: String(a.matricula || "").trim(),
+        nome: String(a.nome || "").trim(),
+        status: a.status || "Ativo",
+        _buscaNorm: normalizarBusca((a.matricula || "") + " " + (a.nome || ""))
+      }));
+    }
+
+    function carregarAlunos(forcarAviso) {
+      const tabela = document.getElementById('corpoTabelaAlunos');
+      tabela.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-5"><i class="fas fa-spinner fa-spin fs-3"></i><br>Carregando base de alunos...</td></tr>';
+
+      fetch(`${URL_API_GOOGLE}?api=obterAlunos`)
+        .then(res => res.json())
+        .then(alunos => {
+          baseAlunos = prepararIndiceAlunos(alunos);
+          aplicarFiltroAlunos();
+          if (forcarAviso) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Base atualizada (' + baseAlunos.length + ' alunos)', showConfirmButton: false, timer: 2000 });
+          }
+        })
+        .catch(() => {
+          tabela.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4">Erro de conexão ao carregar alunos.</td></tr>';
+        });
+    }
+
+    function agendarFiltroAlunos() {
+      clearTimeout(timerDebounceBusca);
+      timerDebounceBusca = setTimeout(aplicarFiltroAlunos, 140);
+    }
+
+    function limparBusca() {
+      document.getElementById('buscaAluno').value = "";
+      aplicarFiltroAlunos();
+      document.getElementById('buscaAluno').focus();
+    }
+
+    function aplicarFiltroAlunos() {
+      const termo = normalizarBusca(document.getElementById('buscaAluno').value);
+      if (!termo) {
+        listaFiltrada = baseAlunos;
+      } else {
+        const partes = termo.split(/\s+/).filter(Boolean);
+        listaFiltrada = baseAlunos.filter(a => partes.every(p => a._buscaNorm.indexOf(p) !== -1));
+      }
+      paginaAtual = 1;
+      renderizarPaginaAtual();
+    }
+
+    function mudarPagina(delta) {
+      const totalPaginas = Math.max(1, Math.ceil(listaFiltrada.length / ITENS_POR_PAGINA));
+      paginaAtual = Math.min(totalPaginas, Math.max(1, paginaAtual + delta));
+      renderizarPaginaAtual();
+    }
+
+    function renderizarPaginaAtual() {
+      const tabela = document.getElementById('corpoTabelaAlunos');
+      const total = listaFiltrada.length;
+      const totalBase = baseAlunos.length;
+      document.getElementById('contadorAlunos').innerText =
+        total === totalBase
+          ? `${totalBase} aluno(s) cadastrado(s)`
+          : `Mostrando ${total} resultado(s) de ${totalBase} aluno(s)`;
+
+      if (total === 0) {
+        tabela.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4"><i class="fas fa-inbox fs-3 mb-2"></i><br>Nenhum aluno encontrado.</td></tr>';
+        document.getElementById('barraPaginacao').classList.add('escondido');
+        return;
+      }
+
+      const inicio = (paginaAtual - 1) * ITENS_POR_PAGINA;
+      const fim = Math.min(inicio + ITENS_POR_PAGINA, total);
+      const fatia = listaFiltrada.slice(inicio, fim);
+
+      // Constrói tudo em array e insere em UMA única escrita no DOM (100x mais rápido!)
+      const linhas = new Array(fatia.length);
+      for (let i = 0; i < fatia.length; i++) {
+        const a = fatia[i];
+        const badgeStatus = a.status === 'Ativo'
+          ? '<span class="badge bg-success">Acesso Livre</span>'
+          : '<span class="badge bg-danger">Acesso Bloqueado</span>';
+        const matSafe = escapeHtml(a.matricula);
+        const nomeSafe = escapeHtml(a.nome);
+
+        linhas[i] =
+          '<tr>' +
+            '<td class="fw-bold text-dark">' + matSafe + '</td>' +
+            '<td class="text-secondary fw-bold">' + nomeSafe + '</td>' +
+            '<td class="text-center">' + badgeStatus + '</td>' +
+            '<td class="text-center">' +
+              '<div class="d-flex justify-content-center gap-2">' +
+                '<button class="btn btn-sm btn-outline-primary fw-bold shadow-sm" data-mat="' + matSafe + '" onclick="abrirFichaAluno(this.dataset.mat)" title="Ver Ficha do Aluno">' +
+                  '<i class="fas fa-id-card me-1"></i> Ficha' +
+                '</button>' +
+                '<button class="btn btn-sm btn-outline-secondary fw-bold shadow-sm" data-mat="' + matSafe + '" data-nome="' + nomeSafe + '" onclick="editarOuExcluirAluno(this.dataset.mat, this.dataset.nome)" title="Editar ou Excluir Aluno">' +
+                  '<i class="fas fa-cog"></i>' +
+                '</button>' +
+              '</div>' +
+            '</td>' +
+          '</tr>';
+      }
+      tabela.innerHTML = linhas.join("");
+
+      const barra = document.getElementById('barraPaginacao');
+      const totalPaginas = Math.ceil(total / ITENS_POR_PAGINA);
+      if (totalPaginas > 1) {
+        barra.classList.remove('escondido');
+        document.getElementById('infoPaginacao').innerText = `Exibindo ${inicio + 1}–${fim} de ${total} alunos (Página ${paginaAtual} de ${totalPaginas})`;
+        document.getElementById('btnPagAnterior').disabled = paginaAtual <= 1;
+        document.getElementById('btnPagProxima').disabled = paginaAtual >= totalPaginas;
+      } else {
+        barra.classList.add('escondido');
+      }
+    }
+
+    // =========================================================================
+    // CADASTRO, EDIÇÃO, EXCLUSÃO E IMPORTAÇÃO EM LOTE
+    // =========================================================================
+    function cadastrarAluno() {
+      const nome = document.getElementById('novoNomeAluno').value.trim();
+      const matricula = document.getElementById('novaMatriculaAluno').value.trim();
+      if (!nome || !matricula) {
+        Swal.fire('Atenção', 'Preencha o nome e a matrícula!', 'warning');
+        return;
+      }
+
+      Swal.fire({ title: 'Salvando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      postApi({ api: 'cadastrarAluno', matricula: matricula, nome: nome })
+        .then(r => {
+          if (r.sucesso) {
+            // Atualiza em memória instantaneamente sem precisar baixar a planilha inteira!
+            baseAlunos.push({
+              matricula: matricula,
+              nome: nome,
+              status: "Ativo",
+              _buscaNorm: normalizarBusca(matricula + " " + nome)
+            });
+            aplicarFiltroAlunos();
+            document.getElementById('novoNomeAluno').value = "";
+            document.getElementById('novaMatriculaAluno').value = "";
+            document.getElementById('novoNomeAluno').focus();
+            Swal.fire('Sucesso!', r.msg, 'success');
+          } else {
+            Swal.fire('Ops', r.msg, 'info');
+          }
+        })
+        .catch(err => Swal.fire('Erro', 'Falha ao cadastrar: ' + err.message, 'error'));
+    }
+
+    function editarOuExcluirAluno(matriculaAtual, nomeAtual) {
+      Swal.fire({
+        title: 'Gerenciar Aluno',
+        html:
+          '<label class="form-label small fw-bold text-start d-block">Matrícula:</label>' +
+          '<input id="swal-mat" class="form-control mb-3" placeholder="Matrícula" value="' + escapeHtml(matriculaAtual) + '">' +
+          '<label class="form-label small fw-bold text-start d-block">Nome Completo:</label>' +
+          '<input id="swal-nome" class="form-control mb-2" placeholder="Nome Completo" value="' + escapeHtml(nomeAtual) + '">' +
+          '<div class="small text-muted text-start">Se alterar a matrícula, todo o histórico e boletim do aluno serão atualizados automaticamente.</div>',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: '<i class="fas fa-save"></i> Salvar Edição',
+        denyButtonText: '<i class="fas fa-trash"></i> Excluir Aluno',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#10B981',
+        denyButtonColor: '#EF4444'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          let novaMat = document.getElementById('swal-mat').value.trim();
+          let novoNome = document.getElementById('swal-nome').value.trim();
+          if (!novaMat || !novoNome) { Swal.fire('Atenção', 'Matrícula e nome não podem ficar vazios.', 'warning'); return; }
+
+          Swal.fire({ title: 'Salvando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          postApi({ api: 'editarAluno', matriculaAntiga: matriculaAtual, novaMatricula: novaMat, novoNome: novoNome })
+            .then(res => {
+              if (res.sucesso) {
+                const alvo = baseAlunos.find(a => a.matricula === matriculaAtual);
+                if (alvo) {
+                  alvo.matricula = novaMat;
+                  alvo.nome = novoNome;
+                  alvo._buscaNorm = normalizarBusca(novaMat + " " + novoNome);
+                }
+                aplicarFiltroAlunos();
+                Swal.fire('Salvo!', res.msg, 'success');
+              } else {
+                Swal.fire('Erro', res.erro || 'Não foi possível editar.', 'error');
+              }
+            })
+            .catch(() => Swal.fire('Erro', 'Falha de comunicação com o servidor.', 'error'));
+        } else if (result.isDenied) {
+          Swal.fire({
+            title: 'Excluir definitivamente?',
+            text: `Isso apagará "${nomeAtual}" (${matriculaAtual}) da lista de alunos. Tem certeza?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sim, excluir!',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#EF4444'
+          }).then((del) => {
+            if (del.isConfirmed) {
+              Swal.fire({ title: 'Excluindo...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+              postApi({ api: 'excluirAluno', matricula: matriculaAtual })
+                .then(res => {
+                  if (res.sucesso) {
+                    baseAlunos = baseAlunos.filter(a => a.matricula !== matriculaAtual);
+                    aplicarFiltroAlunos();
+                    Swal.fire('Excluído!', 'Aluno removido.', 'success');
+                  } else {
+                    Swal.fire('Erro', res.erro || 'Erro ao excluir.', 'error');
+                  }
+                })
+                .catch(() => Swal.fire('Erro', 'Falha de comunicação com o servidor.', 'error'));
+            }
+          });
+        }
+      });
+    }
+
+    function abrirModalImportarLote() {
+      document.getElementById('arquivoPlanilha').value = '';
+      if (!window.modalImport) window.modalImport = new bootstrap.Modal(document.getElementById('modalImportarLote'));
+      window.modalImport.show();
+    }
+
+    function processarPlanilhaEImportar() {
+      const inputArquivo = document.getElementById('arquivoPlanilha');
+      if (!inputArquivo.files || inputArquivo.files.length === 0) {
+        Swal.fire('Atenção', 'Por favor, selecione um arquivo Excel (.xlsx) ou CSV.', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btnImportarLote');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Lendo arquivo...';
+
+      const file = inputArquivo.files[0];
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+          const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+          let alunosParaImportar = [];
+
+          let startRow = 1;
+          if (jsonData.length > 0 && jsonData[0].length > 0 && !isNaN(parseInt(jsonData[0][0], 10))) {
+            startRow = 0;
+          }
+
+          for (let i = startRow; i < jsonData.length; i++) {
+            let row = jsonData[i];
+            if (row && row.length >= 2) {
+              let mat = String(row[0] || '').trim();
+              let nom = String(row[1] || '').trim();
+              if (mat !== '' && nom !== '') alunosParaImportar.push({ matricula: mat, nome: nom });
+            }
+          }
+
+          if (alunosParaImportar.length === 0) {
+            Swal.fire('Atenção', 'Nenhum dado válido encontrado nas colunas A e B.', 'warning');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-upload me-2"></i> Importar Planilha Agora';
+            return;
+          }
+
+          btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Salvando no sistema...';
+          postApi({ api: 'importarAlunosLote', alunos: alunosParaImportar })
+            .then(resp => {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fas fa-upload me-2"></i> Importar Planilha Agora';
+              if (resp.sucesso) {
+                Swal.fire('Sucesso!', resp.msg, 'success');
+                if (window.modalImport) window.modalImport.hide();
+                document.getElementById('arquivoPlanilha').value = '';
+                carregarAlunos(false);
+              } else {
+                Swal.fire('Erro', resp.erro || 'Erro ao importar.', 'error');
+              }
+            })
+            .catch(() => {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fas fa-upload me-2"></i> Importar Planilha Agora';
+              Swal.fire('Erro', 'Falha na comunicação com o servidor.', 'error');
+            });
+        } catch (error) {
+          Swal.fire('Erro', 'Falha ao ler o arquivo. Verifique se é um Excel ou CSV válido.', 'error');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-upload me-2"></i> Importar Planilha Agora';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // FICHA COMPLETA DO ALUNO + RECORREÇÃO INDIVIDUAL + INSPEÇÃO DE RESPOSTAS
+    // =========================================================================
+    function abrirFichaAluno(matricula) {
+      matriculaFichaAtual = String(matricula).trim();
+      document.getElementById('fichaAreaControle').innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin text-primary fs-3"></i></div>';
+      document.getElementById('fichaAreaBoletim').innerHTML = '<tr><td colspan="6" class="text-center py-4"><i class="fas fa-spinner fa-spin text-success fs-3"></i></td></tr>';
+      document.getElementById('fichaAreaAcessos').innerHTML = '<tr><td colspan="2" class="text-center py-4"><i class="fas fa-spinner fa-spin text-info fs-3"></i></td></tr>';
+
+      alternarTela('telaFichaAluno');
+
+      fetch(`${URL_API_GOOGLE}?api=obterFichaAluno&matricula=${encodeURIComponent(matriculaFichaAtual)}`)
+        .then(res => res.json())
+        .then(resp => {
+          if (!resp.sucesso) {
+            Swal.fire('Erro', resp.erro || 'Aluno não encontrado.', 'error');
+            alternarTela('telaGestaoAlunos');
+            return;
+          }
+
+          const al = resp.aluno;
+          document.getElementById('fichaNomeAluno').innerText = al.nome;
+          document.getElementById('fichaMatriculaAluno').innerText = al.matricula;
+
+          // Sincroniza status na memória local
+          const mem = baseAlunos.find(x => x.matricula === al.matricula);
+          if (mem && mem.status !== al.status) { mem.status = al.status; renderizarPaginaAtual(); }
+
+          let btnStatus = al.status === 'Ativo'
+            ? `<button class="btn btn-sm btn-outline-danger fw-bold shadow-sm" onclick="bloquearAlunoFicha('${escapeHtml(al.matricula)}')"><i class="fas fa-ban me-1"></i> Bloquear Acesso</button>`
+            : `<button class="btn btn-sm btn-success fw-bold shadow-sm" onclick="bloquearAlunoFicha('${escapeHtml(al.matricula)}')"><i class="fas fa-unlock me-1"></i> Desbloquear Acesso</button>`;
+
+          document.getElementById('fichaStatusAluno').innerHTML = `
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-sm btn-primario fw-bold shadow-sm" onclick="abrirModalAtribuirNaFicha()"><i class="fas fa-plus-circle"></i> Nova Atividade</button>
+              <button class="btn btn-sm btn-secondary fw-bold shadow-sm text-white" onclick="abrirFichaAluno('${escapeHtml(al.matricula)}')"><i class="fas fa-sync-alt"></i> Atualizar Ficha</button>
+              ${btnStatus}
+            </div>
+          `;
+
+          renderizarListasFicha(resp.atividades || []);
+          renderizarAcessosFicha(resp.acessos || []);
+        })
+        .catch(() => {
+          Swal.fire('Erro', 'Falha ao carregar ficha do aluno.', 'error');
+          alternarTela('telaGestaoAlunos');
+        });
+    }
+
+    function renderizarListasFicha(atividades) {
+      const areaControle = document.getElementById('fichaAreaControle');
+      const areaBoletim = document.getElementById('fichaAreaBoletim');
+      const controleHtml = [];
+      const boletimHtml = [];
+
+      atividades.forEach(ativ => {
+        const idCadSafe = escapeHtml(ativ.idCaderno);
+        if (ativ.status === 'Concluído') {
+          let dataFormatada = ativ.dataFim || "-";
+          if (typeof dataFormatada === 'string' && dataFormatada.includes("T")) {
+            let d = new Date(dataFormatada);
+            dataFormatada = d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          }
+
+          let notaQuebrada = String(ativ.nota || "0|0/0").split("|");
+          let notaExibir = notaQuebrada[0] ? notaQuebrada[0].replace('Nota: ', '') : "0";
+          let acertosExibir = notaQuebrada[1] || "-";
+
+          boletimHtml.push(`
+            <tr>
+              <td class="text-dark fw-bold small">${escapeHtml(ativ.titulo)}</td>
+              <td class="text-center fw-bold text-success">${escapeHtml(notaExibir)}</td>
+              <td class="text-center fw-bold text-primary">${escapeHtml(acertosExibir)}</td>
+              <td class="text-center text-muted small">${escapeHtml(dataFormatada)}</td>
+              <td class="text-center text-secondary small">${ativ.tentativas}x</td>
+              <td class="text-center text-nowrap">
+                <button class="btn btn-sm btn-outline-info px-2" onclick="verDetalhesAtividade(${ativ.linhaPlanilha}, '${idCadSafe}')" title="Ver Respostas e Critérios do Robô"><i class="fas fa-eye"></i></button>
+                <button class="btn btn-sm btn-outline-primary px-2" onclick="recorrigirAtividadeUnica(${ativ.linhaPlanilha}, '${idCadSafe}')" title="Recorrigir esta atividade agora"><i class="fas fa-calculator"></i></button>
+                <button class="btn btn-sm btn-outline-danger px-2" onclick="excluirDoAluno(${ativ.linhaPlanilha}, '${idCadSafe}')" title="Excluir Registro"><i class="fas fa-trash"></i></button>
+              </td>
+            </tr>
+          `);
+        } else {
+          let badgeInfo = "";
+          let btnAcao = "";
+          if (ativ.status === 'Bloqueada') {
+            badgeInfo = `<span class="badge bg-danger"><i class="fas fa-lock"></i> Bloqueada</span>`;
+            btnAcao = `<button class="btn btn-sm btn-success fw-bold px-3 shadow-sm" onclick="alterarTravaProva(${ativ.linhaPlanilha}, '${idCadSafe}', 'Pendente')" title="Liberar Acesso"><i class="fas fa-unlock"></i></button>`;
+          } else if (ativ.status === 'Pendente') {
+            badgeInfo = `<span class="badge bg-primary"><i class="fas fa-clock"></i> Pendente</span>`;
+            btnAcao = `<button class="btn btn-sm btn-outline-warning text-dark fw-bold px-3 shadow-sm" onclick="alterarTravaProva(${ativ.linhaPlanilha}, '${idCadSafe}', 'Bloqueada')" title="Travar Prova"><i class="fas fa-lock"></i></button>`;
+          } else if (ativ.status === 'Em Andamento') {
+            badgeInfo = `<span class="badge bg-warning text-dark"><i class="fas fa-running"></i> Em Andamento</span>`;
+            btnAcao = `<button class="btn btn-sm btn-outline-warning text-dark fw-bold px-3 shadow-sm" onclick="alterarTravaProva(${ativ.linhaPlanilha}, '${idCadSafe}', 'Bloqueada')" title="Travar"><i class="fas fa-ban"></i></button>`;
+          }
+
+          controleHtml.push(`
+            <div class="d-flex justify-content-between align-items-center p-3 bg-light border rounded shadow-sm mb-2">
+              <div style="width: 62%;">
+                <div class="fw-bold text-dark text-truncate mb-1" style="font-size: 14px;" title="${escapeHtml(ativ.titulo)}">${escapeHtml(ativ.titulo)}</div>
+                ${badgeInfo}
+              </div>
+              <div class="d-flex gap-2 justify-content-end align-items-center">
+                ${btnAcao}
+                <button class="btn btn-sm btn-danger fw-bold shadow-sm px-3" onclick="excluirDoAluno(${ativ.linhaPlanilha}, '${idCadSafe}')" title="Excluir Atividade"><i class="fas fa-trash-alt"></i></button>
+              </div>
+            </div>
+          `);
+        }
+      });
+
+      areaControle.innerHTML = controleHtml.length > 0
+        ? controleHtml.join("")
+        : '<div class="text-center text-muted py-4"><i class="fas fa-check-circle fs-3 mb-2 opacity-50"></i><br>Nenhuma atividade pendente ou bloqueada.</div>';
+
+      areaBoletim.innerHTML = boletimHtml.length > 0
+        ? boletimHtml.join("")
+        : '<tr><td colspan="6" class="text-center text-muted py-4"><i class="fas fa-medal fs-3 mb-2 opacity-50"></i><br>O aluno ainda não concluiu atividades.</td></tr>';
+    }
+
+    function renderizarAcessosFicha(acessos) {
+      const areaAcessos = document.getElementById('fichaAreaAcessos');
+      if (!acessos || acessos.length === 0) {
+        areaAcessos.innerHTML = '<tr><td colspan="2" class="text-center text-muted py-4"><i class="fas fa-eye-slash fs-3 mb-2 opacity-50"></i><br>Nenhum acesso registrado no portal ainda.</td></tr>';
+        return;
+      }
+
+      const linhas = acessos.map(acc => {
+        let dataHora = acc.dataHora || "-";
+        let acao = acc.acao || "Acesso ao Portal";
+        try {
+          if (typeof dataHora === 'string' && dataHora.includes('T') && dataHora.includes('Z')) {
+            let d = new Date(dataHora);
+            dataHora = d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          }
+        } catch (e) {}
+        return `<tr><td class="text-dark small fw-bold">${escapeHtml(dataHora)}</td><td class="text-secondary small">${escapeHtml(acao)}</td></tr>`;
+      });
+      areaAcessos.innerHTML = linhas.join("");
+    }
+
+    function verDetalhesAtividade(linhaPlanilha, idCaderno) {
+      if (!window.modalDetalhes) window.modalDetalhes = new bootstrap.Modal(document.getElementById('modalDetalhesRespostas'));
+      document.getElementById('tituloModalDetalhes').innerText = "Carregando respostas...";
+      document.getElementById('subtituloModalDetalhes').innerText = "";
+      document.getElementById('corpoModalDetalhes').innerHTML = '<div class="text-center py-5"><i class="fas fa-spinner fa-spin fs-2 text-primary"></i><br><small class="text-muted">Analisando com o Motor Inteligente v2...</small></div>';
+      window.modalDetalhes.show();
+
+      fetch(`${URL_API_GOOGLE}?api=obterDetalhesAtividade&matricula=${encodeURIComponent(matriculaFichaAtual)}&linhaPlanilha=${linhaPlanilha}&idCaderno=${encodeURIComponent(idCaderno)}`)
+        .then(res => res.json())
+        .then(resp => {
+          if (!resp.sucesso) {
+            document.getElementById('corpoModalDetalhes').innerHTML = `<div class="alert alert-danger">${escapeHtml(resp.erro || 'Não foi possível carregar.')}</div>`;
+            return;
+          }
+          document.getElementById('tituloModalDetalhes').innerText = resp.titulo;
+          document.getElementById('subtituloModalDetalhes').innerHTML =
+            `Nota salva na planilha: <strong>${escapeHtml(String(resp.notaSalva).split('|')[0])}</strong> &nbsp;|&nbsp; Nota pelo Motor v2 agora: <strong class="text-success">${escapeHtml(String(resp.notaCalculadaAgora).split('|')[0])}</strong> (${escapeHtml(String(resp.notaCalculadaAgora).split('|')[1] || '')})`;
+
+          const cards = resp.itens.map(item => {
+            let cor = "#EF4444";
+            if (item.nivel === "excelente" || item.nivel === "exato") cor = "#10B981";
+            else if (item.nivel === "satisfatorio") cor = "#0EA5E9";
+            else if (item.nivel === "parcial") cor = "#F59E0B";
+
+            let chips = "";
+            if ((item.encontrados && item.encontrados.length) || (item.faltantes && item.faltantes.length)) {
+              chips += '<div class="mt-2 pt-2 border-top small">';
+              if (item.encontrados.length) chips += `<span class="text-success fw-bold">Critérios captados:</span> ${item.encontrados.map(c => `<span class="badge bg-success me-1">${escapeHtml(c)}</span>`).join('')}<br>`;
+              if (item.faltantes.length) chips += `<span class="text-danger fw-bold">Não encontrados:</span> ${item.faltantes.map(c => `<span class="badge bg-danger me-1">${escapeHtml(c)}</span>`).join('')}`;
+              chips += '</div>';
+            }
+
+            return `
+              <div class="card mb-3 shadow-sm border-0" style="border-left: 5px solid ${cor} !important;">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold text-dark">Questão ${item.numero} <span class="badge bg-light text-secondary border ms-1">${escapeHtml(item.tipo).replace(/_/g, ' ').toUpperCase()}</span></span>
+                    <span class="badge" style="background-color: ${cor};">${escapeHtml(item.label)} (${Math.round(item.fracao * 100)}%)</span>
+                  </div>
+                  <p class="small text-muted mb-2 detalhe-resp-box">${escapeHtml(item.enunciado)}</p>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <div class="small fw-bold text-secondary mb-1">Resposta do Aluno:</div>
+                      <div class="p-2 bg-light border rounded small detalhe-resp-box">${escapeHtml(item.respostaAluno) || '<em class="text-muted">Em branco</em>'}</div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="small fw-bold text-success mb-1">Gabarito / Critérios:</div>
+                      <div class="p-2 border rounded small detalhe-resp-box" style="background-color: #F0FDF4;">${escapeHtml(item.gabarito)}${item.criterios ? '<br><strong class="text-primary">Critérios:</strong> ' + escapeHtml(item.criterios) : ''}</div>
+                    </div>
+                  </div>
+                  ${chips}
+                </div>
+              </div>
+            `;
+          });
+          document.getElementById('corpoModalDetalhes').innerHTML = cards.join("");
+        })
+        .catch(() => {
+          document.getElementById('corpoModalDetalhes').innerHTML = '<div class="alert alert-danger">Falha de comunicação ao buscar detalhes.</div>';
+        });
+    }
+
+    function recorrigirAtividadeUnica(linhaPlanilha, idCaderno) {
+      Swal.fire({
+        title: 'Recorrigir esta atividade?',
+        text: 'A nota será recalculada com o Motor Inteligente v2 sem alterar as respostas do aluno.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#F97316',
+        confirmButtonText: 'Sim, recorrigir',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          Swal.fire({ title: 'Recorrigindo...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          postApi({ api: 'recalcularNotaIndividual', matricula: matriculaFichaAtual, linhaPlanilha: linhaPlanilha, idCaderno: idCaderno })
+            .then(r => {
+              if (r.sucesso) {
+                Swal.fire('Atualizado!', r.msg, 'success');
+                abrirFichaAluno(matriculaFichaAtual);
+              } else {
+                Swal.fire('Erro', r.erro || 'Não foi possível recorrigir.', 'error');
+              }
+            })
+            .catch(() => Swal.fire('Erro', 'Falha na comunicação com o servidor.', 'error'));
+        }
+      });
+    }
+
+    function recorrigirBoletimDoAluno() {
+      Swal.fire({
+        title: 'Recorrigir boletim deste aluno?',
+        text: 'Todas as atividades concluídas deste aluno serão reavaliadas pelo Motor Inteligente v2.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#F97316',
+        confirmButtonText: 'Sim, recorrigir boletim',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          Swal.fire({ title: 'Recorrigindo boletim...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          postApi({ api: 'recalcularNotaIndividual', matricula: matriculaFichaAtual })
+            .then(r => {
+              if (r.sucesso) {
+                Swal.fire('Concluído!', r.msg, 'success');
+                abrirFichaAluno(matriculaFichaAtual);
+              } else {
+                Swal.fire('Erro', r.erro || 'Não foi possível recorrigir.', 'error');
+              }
+            })
+            .catch(() => Swal.fire('Erro', 'Falha na comunicação com o servidor.', 'error'));
+        }
+      });
+    }
+
+    function excluirDoAluno(linhaPlanilha, idCaderno) {
+      Swal.fire({
+        title: 'Tem certeza?',
+        text: 'Isso apagará essa atividade (e as notas/respostas) DEFINITIVAMENTE da ficha deste aluno!',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#EF4444',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sim, excluir!',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          Swal.fire({ title: 'Excluindo...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          postApi({ api: 'excluirAtividadeAluno', matricula: matriculaFichaAtual, linhaPlanilha: linhaPlanilha, idCaderno: idCaderno })
+            .then(resp => {
+              if (resp.sucesso) {
+                Swal.fire('Excluído!', 'O registro foi removido com sucesso.', 'success');
+                abrirFichaAluno(matriculaFichaAtual);
+              } else {
+                Swal.fire('Erro', resp.erro || 'Erro ao excluir.', 'error');
+              }
+            })
+            .catch(() => Swal.fire('Erro', 'Falha na comunicação com o servidor.', 'error'));
+        }
+      });
+    }
+
+    function alterarTravaProva(linha, idCaderno, novoStatus) {
+      Swal.fire({ title: 'Aguarde...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      postApi({ api: 'alterarStatusAtividade', matricula: matriculaFichaAtual, linhaPlanilha: linha, idCaderno: idCaderno, novoStatus: novoStatus })
+        .then(() => {
+          Swal.close();
+          abrirFichaAluno(matriculaFichaAtual);
+        })
+        .catch(() => Swal.fire('Erro', 'Falha ao atualizar status.', 'error'));
+    }
+
+    function bloquearAlunoFicha(matricula) {
+      Swal.fire({ title: 'Alterando status...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      postApi({ api: 'bloquearAluno', matricula: matricula })
+        .then(r => {
+          if (r.sucesso && r.novoStatus) {
+            const mem = baseAlunos.find(a => a.matricula === matricula);
+            if (mem) { mem.status = r.novoStatus; renderizarPaginaAtual(); }
+          }
+          abrirFichaAluno(matricula);
+        })
+        .catch(() => Swal.fire('Erro', 'Falha ao alterar status.', 'error'));
+    }
+
+    // =========================================================================
+    // ATRIBUIR ATIVIDADE (USA ROTA LEVE COM CACHE — ABERTURA INSTANTÂNEA!)
+    // =========================================================================
+    function carregarCadernosResumo(forcar) {
+      if (cacheCadernosResumo && !forcar) {
+        renderizarSelectCadernos();
+        return;
+      }
+      const select = document.getElementById('selCadernoAtribuir');
+      if (select) select.innerHTML = '<option value="">Carregando atividades...</option>';
+
+      fetch(`${URL_API_GOOGLE}?api=obterCadernosResumo`)
+        .then(res => res.json())
+        .then(lista => {
+          cacheCadernosResumo = (lista || []).map(c => ({
+            id: c.id,
+            titulo: c.titulo,
+            qtdQuestoes: c.qtdQuestoes || 0,
+            tempoTotal: c.tempoTotal || 0,
+            _busca: normalizarBusca(c.titulo)
+          }));
+          renderizarSelectCadernos();
+        })
+        .catch(() => {
+          if (select) select.innerHTML = '<option value="">Erro ao carregar atividades</option>';
+        });
+    }
+
+    function renderizarSelectCadernos() {
+      const select = document.getElementById('selCadernoAtribuir');
+      if (!select || !cacheCadernosResumo) return;
+      const filtroEl = document.getElementById('filtroModalCaderno');
+      const termo = normalizarBusca(filtroEl ? filtroEl.value : "");
+      const filtrados = termo ? cacheCadernosResumo.filter(c => c._busca.indexOf(termo) !== -1) : cacheCadernosResumo;
+
+      const opts = ['<option value="">-- Selecione a Atividade (' + filtrados.length + ') --</option>'];
+      filtrados.forEach(c => {
+        opts.push(`<option value="${escapeHtml(c.id)}">${escapeHtml(c.titulo)} (${c.qtdQuestoes} questões)</option>`);
+      });
+      select.innerHTML = opts.join("");
+    }
+
+    function abrirModalAtribuirNaFicha() {
+      document.getElementById('lblNomeAlunoAtribuir').innerText = document.getElementById('fichaNomeAluno').innerText;
+      document.getElementById('hdnMatriculaAtribuir').value = matriculaFichaAtual;
+      document.getElementById('chkReaplicar').checked = false;
+      document.getElementById('filtroModalCaderno').value = "";
+      carregarCadernosResumo(false);
+
+      if (!window.meuModalLiberar) window.meuModalLiberar = new bootstrap.Modal(document.getElementById('modalLiberarAtividade'));
+      window.meuModalLiberar.show();
+    }
+
+    function salvarAtribuicaoAtividade() {
+      const matricula = document.getElementById('hdnMatriculaAtribuir').value;
+      const idCad = document.getElementById('selCadernoAtribuir').value;
+      const prazo = document.getElementById('dataPrazoAtribuir').value;
+      const resetar = document.getElementById('chkReaplicar').checked;
+      if (!idCad) { Swal.fire('Atenção', 'Selecione uma atividade!', 'warning'); return; }
+
+      let tempoMax = 0;
+      if (cacheCadernosResumo) {
+        const cad = cacheCadernosResumo.find(c => String(c.id) === String(idCad));
+        if (cad) tempoMax = cad.tempoTotal || 0;
+      }
+
+      Swal.fire({ title: 'Atribuindo...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      postApi({
+        api: 'liberarAtividade',
+        matricula: matricula,
+        idCaderno: idCad,
+        prazo: prazo,
+        resetar: resetar,
+        tempoMaximo: tempoMax,
+        statusInicial: 'Bloqueada'
+      }).then(r => {
+        if (r.sucesso) {
+          Swal.fire('Atribuída!', 'A atividade foi vinculada como Bloqueada. Libere-a no Controle de Acesso.', 'success');
+          window.meuModalLiberar.hide();
+          abrirFichaAluno(matriculaFichaAtual);
+        } else {
+          Swal.fire('Ops!', r.msg || 'Erro ao atribuir.', 'info');
+        }
+      }).catch(() => Swal.fire('Erro', 'Falha de comunicação com o servidor.', 'error'));
+    }
+
+    function recalcularTodasAsNotas() {
+      Swal.fire({
+        title: 'Recorrigir todas as atividades concluídas?',
+        text: 'O sistema vai reavaliar todas as provas já finalizadas usando o Motor Inteligente v2 (aceita maiúsculas/minúsculas, sem acento, sem pontuação e lacunas inteligentes). Nenhuma resposta será apagada.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#F97316',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sim, recorrigir agora',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          Swal.fire({ title: 'Recorrigindo boletins...', text: 'Aguarde alguns segundos.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          postApi({ api: 'recalcularNotas' })
+            .then(r => {
+              if (r.sucesso) Swal.fire('Concluído!', r.msg, 'success');
+              else Swal.fire('Erro', r.erro || 'Não foi possível recalcular.', 'error');
+            })
+            .catch(() => Swal.fire('Erro', 'Falha na comunicação com o servidor.', 'error'));
+        }
+      });
+    }
+  </script>
+</body>
+</html>
